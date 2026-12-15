@@ -19,7 +19,7 @@ export const HOVER_POPUP_DELAY_MS = 25;
 export const APP_VERSION = "0.9.4";
 export const APP_LAST_UPDATED = "2026-11-18";
 // Update DATA_LAST_UPDATED whenever the census data is refreshed.
-export const DATA_LAST_UPDATED = "2026-09-12";
+export const DATA_LAST_UPDATED = "2026-12-15";
 
 // Selection colours come in two tones.
 //
