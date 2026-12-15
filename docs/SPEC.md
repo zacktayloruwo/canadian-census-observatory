@@ -15,7 +15,7 @@ The Canadian Census Observatory is a single-page web application for exploring C
 | Backend | Node.js (ESM), Express 5, `@duckdb/node-api` 1.5 (DuckDB "Node Neo", 3-connection pool), `wkx` (WKB→GeoJSON), `compression`, `express-rate-limit`, `cors`, `dotenv` |
 | Data store | Single 4.45 GB DuckDB file, opened `READ_ONLY` with a 1 GB memory limit, plus three JSON sidecar files loaded into memory at boot |
 | Frontend | Vite 7, React 19, react-leaflet 5 / Leaflet 1.9 (SVG renderer), ECharts 6, Mantine 9 UI components |
-| Deployment | Render (single service serving both API and built frontend), behind Cloudflare — https://unicen-observatory-js.onrender.com |
+| Deployment | Alliance Canada cloud VM (one Node process serving both API and built frontend, behind Caddy, under `/unicen/`) — see `deploy/README.md` in the server repo (unicen_js) |
 
 ## 2. Repository layout
 
@@ -204,7 +204,7 @@ Static serving: `express.static("../frontend/dist")` — hashed files under `ass
 | `VITE_API_BASE` (frontend) | overrides API origin; defaults to `localhost:3001` in dev, same-origin in prod |
 | `DB_HOST/DB_NAME/DB_USER/DB_PASSWORD/DB_SSL` | **leftover AWS RDS Postgres credentials — unused by any code; should be removed and the password rotated** |
 
-Run locally: `node server.js` in `backend/` (≈1 s to ready), `npm run dev` in `frontend/`. Production: Render runs the backend, which serves the built SPA; Cloudflare fronts it (currently with `cf-cache-status: DYNAMIC` — no edge caching).
+Run locally: `node server.js` in `backend/` (≈1 s to ready), `npm run dev` in `frontend/`. Production: the Alliance Canada VM runs the backend as a systemd service, which serves the built SPA; Caddy fronts it (TLS, `/unicen/` prefix).
 
 ## 9. Known limitations, dead code, and hygiene
 

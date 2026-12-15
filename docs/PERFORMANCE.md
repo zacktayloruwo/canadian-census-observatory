@@ -10,7 +10,7 @@
 - **Backend matrix**: every endpoint hit 3× via curl (`--compressed`); run 1 reported as *cold*, median of runs 2–3 as *warm*. Uncompressed sizes from a separate pass without `Accept-Encoding`. Cross-checked against the server's own `[timing]` middleware log. The 200 req/15 min rate limit was worked around by rotating `X-Forwarded-For` (valid because `trust proxy = 1`); no code was modified.
 - **CPU profile**: `node --cpu-prof server.js`, 48 warm requests replayed (8 rounds of: CSD map-data, CT map-data, boundaries, series, cs-plot, geos), profile flushed via SIGINT, self-time aggregated per function.
 - **Frontend**: measured on the Vite dev server via in-app browser — network waterfall (`performance` resource entries), long tasks (`PerformanceObserver`, 50 ms threshold; Event Timing API at 16 ms for hover), scripted interactions. **Caveat**: React StrictMode double-fires effects in dev; findings marked (dev-double) would fire once in production, all others persist.
-- **Production spot-check**: ~7 gentle requests against https://unicen-observatory-js.onrender.com (warm instance).
+- **Production spot-check**: ~7 gentle requests against the production host of the time, since retired (warm instance).
 
 ## 2. Baseline measurements
 
@@ -61,7 +61,7 @@ DuckDB query execution barely appears (runs off the JS thread). **The backend's 
 - **Geography change CSD → CT**: one stale `os-plot` fired at the old level before `/api/level` resolved; then a clean single map-data fetch; **≈1.15 s of long tasks** (max 532 ms) parsing 5.9 MB GeoJSON and building 6,247 SVG paths.
 - **Hover sweep** (5,159 CSD polygons): 25 synthetic hover cycles took 27 ms total (~1.1 ms each); **zero** tasks over 16 ms. See §5.
 
-### 2.4 Production spot-check (Render, warm instance)
+### 2.4 Production spot-check (previous host, warm instance)
 
 - RTT (`/api/ping`): 151–176 ms.
 - **`/api/map-data` CSD: 1.05–1.14 s per fetch** — 0.70–0.85 s TTFB (server query + serialize + gzip) + 3.25 MB download at ~2.9 MB/s. This is the payload the *default first load* fetches 2–3× and a theme change fetches 4×: the observed multi-second sluggishness is fully explained.
@@ -88,7 +88,7 @@ Each finding: evidence → symptom → cause → suggested remedy (described onl
 
 ### F3 — No HTTP caching on the heavy endpoints or static assets (S)
 - **Evidence**: no `Cache-Control` on map-data/boundaries/series; assets `max-age=0`; `cf-cache-status: DYNAMIC`; weak ETags are computed by SHA-1-hashing the full multi-MB body per request (76 ms CPU, §2.2) yet still require a full server round trip.
-- **Remedy**: `Cache-Control: public, max-age=…` on map-data/boundaries (census data changes ~never between releases; even 1 h would collapse repeat traffic), `immutable` + long max-age on hashed Vite assets. With Cloudflare in front, cached responses would serve at edge (~50 ms) instead of Render TTFB (~800 ms). Complements F1 (a geometry endpoint is maximally cacheable).
+- **Remedy**: `Cache-Control: public, max-age=…` on map-data/boundaries (census data changes ~never between releases; even 1 h would collapse repeat traffic), `immutable` + long max-age on hashed Vite assets. With Cloudflare in front, cached responses would serve at edge (~50 ms) instead of the origin's TTFB (~800 ms). Complements F1 (a geometry endpoint is maximally cacheable).
 
 ### F4 — Percent/absolute toggle refetches data it already holds (S)
 - **Evidence**: toggle → full map-data + series refetch (§2.3) despite `raw_value` and `denom_value` being present in every feature.
@@ -161,6 +161,6 @@ All findings except F7 (geometry simplification) were implemented and verified i
 | `/api/series` CT with ref | 12–18 ms, duplicated time points | 1–108 ms, parallel queries, duplicates gone |
 | JS bundle | 1,706 KB single chunk (551 KB gz) | 1,139 KB across 4 cache-friendly chunks (366 KB gz) + lazy pages |
 
-Production expectation (Render + Cloudflare): geometry becomes edge/browser-cacheable, so a variable change costs one ~30–100 KB values fetch (~200 ms at observed RTT) instead of a 1.05–1.14 s 3.3 MB map-data download; first-load geometry is paid once per level/year per day per client.
+Production expectation (previous host, behind Cloudflare): geometry becomes edge/browser-cacheable, so a variable change costs one ~30–100 KB values fetch (~200 ms at observed RTT) instead of a 1.05–1.14 s 3.3 MB map-data download; first-load geometry is paid once per level/year per day per client.
 
 **Not done**: F7 (offline geometry simplification / TopoJSON) — the biggest remaining lever for first-visit payload size (PR-level geometry alone is 4.2 MB raw for 13 polygons); revisit if first-load time on production still matters after Cloudflare starts caching `/api/geometry`.
