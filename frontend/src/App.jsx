@@ -14,7 +14,7 @@ import * as topojson from "topojson-client";
 import {
   AppShell, Group, Stack, Title, Text, TextInput,
   Switch, ScrollArea, Divider, ActionIcon, Button, UnstyledButton,
-  Select, SegmentedControl,
+  Select, SegmentedControl, VisuallyHidden,
   useMantineColorScheme,
 } from "@mantine/core";
 import {
@@ -2196,7 +2196,7 @@ useEffect(() => {
           <Group gap="xs">
             <Group gap={8} align="baseline" wrap="nowrap">
               <Title
-                order={4}
+                order={1}
                 style={{
                   fontFamily: "'Lora', Georgia, 'Times New Roman', serif",
                   fontWeight: 700,
@@ -2205,8 +2205,8 @@ useEffect(() => {
                   letterSpacing: "0.02em",
                   color: colorScheme === "dark" ? COLOR_BRAND_DARK : COLOR_BRAND,
                 }}
-              >UNI·CEN</Title>
-              <Text size="md" c="dimmed" visibleFrom="sm" style={{ whiteSpace: "nowrap" }}>Canadian Census Observatory</Text>
+              >UNI·CEN<VisuallyHidden> Canadian Census Observatory</VisuallyHidden></Title>
+              <Text size="md" c="dimmed" visibleFrom="sm" aria-hidden="true" style={{ whiteSpace: "nowrap" }}>Canadian Census Observatory</Text>
             </Group>
           </Group>
 

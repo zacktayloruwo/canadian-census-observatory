@@ -8,6 +8,47 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Lora:wght@700&display=swap" rel="stylesheet" />
     <title>UNI·CEN Canadian Census Observatory</title>
+    <meta name="description" content="Map and compare Canadian census data from 1851 to 2021, from census tracts to provinces, with consistent variables and geographic links across censuses." />
+    <link rel="canonical" href="https://www.census-recensement.ca/unicen/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="UNI·CEN Canadian Census Observatory" />
+    <meta property="og:title" content="UNI·CEN Canadian Census Observatory" />
+    <meta property="og:description" content="Map and compare Canadian census data from 1851 to 2021, from census tracts to provinces." />
+    <meta property="og:url" content="https://www.census-recensement.ca/unicen/" />
+    <meta property="og:image" content="https://www.census-recensement.ca/unicen/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Map of population density by census subdivision around Ottawa, with a chart of change over time" />
+    <meta property="og:locale" content="en_CA" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="UNI·CEN Canadian Census Observatory" />
+    <meta name="twitter:description" content="Map and compare Canadian census data from 1851 to 2021, from census tracts to provinces." />
+    <meta name="twitter:image" content="https://www.census-recensement.ca/unicen/og-image.png" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "name": "UNI·CEN Canadian Census Observatory",
+          "url": "https://www.census-recensement.ca/unicen/",
+          "inLanguage": "en-CA"
+        },
+        {
+          "@type": "Dataset",
+          "name": "UNI·CEN Canadian census data, 1851–2021",
+          "description": "Aggregate Canadian census data from 1851 to 2021 with consistent variable names and geographic links across censuses, for census tracts, census subdivisions, census divisions, census metropolitan areas and agglomerations, and provinces and territories.",
+          "url": "https://www.census-recensement.ca/unicen/",
+          "temporalCoverage": "1851/2021",
+          "spatialCoverage": { "@type": "Place", "name": "Canada" },
+          "creator": {
+            "@type": "Organization",
+            "name": "UNI·CEN project, Faculty of Social Science, University of Western Ontario"
+          }
+        }
+      ]
+    }
+    </script>
     <style>
       html, body, #root {
         height: 100%;
@@ -18,7 +59,14 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Shown until the app starts, and to crawlers that don't run JavaScript; React replaces it. -->
+    <div id="root">
+      <main style="font-family: system-ui, sans-serif; max-width: 40rem; margin: 15vh auto 0; padding: 0 1.5rem; color: #5c636a; text-align: center;">
+        <h1 style="font-family: 'Lora', Georgia, serif; color: #c8102e; font-size: 2.25rem; margin: 0;">UNI·CEN <span style="display: block; font-family: system-ui, sans-serif; font-weight: 400; font-size: 1.25rem; color: #5c636a;">Canadian Census Observatory</span></h1>
+        <p>Map and compare Canadian census data from 1851 to 2021 for census tracts, subdivisions, divisions, metropolitan areas and provinces, with consistent variables and geographic links across censuses.</p>
+        <noscript><p>The Observatory needs JavaScript to run.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

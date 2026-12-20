@@ -23,7 +23,7 @@ export default function About() {
     >
       <article className="about-content">
         <header className="about-title">
-          <h1 className="about-title-mark">UNI·CEN</h1>
+          <p className="about-title-mark">UNI·CEN</p>
           <p className="about-title-name">Canadian Census Observatory</p>
         </header>
 
