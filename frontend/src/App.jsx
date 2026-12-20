@@ -2190,6 +2190,19 @@ useEffect(() => {
         collapsed: { desktop: !searchColOpen, mobile: !searchColOpen },
       }}
     >
+      {/* ── Skip link: first Tab stop; hidden until focused (theme.css .skip-link) ── */}
+      <a
+        className="skip-link"
+        href="#main-content"
+        onClick={(e) => {
+          // On the map page go straight to the map, whose arrow keys pan it;
+          // otherwise to the start of the main region.
+          const target = (activePage === "map" && document.querySelector("#main-content .leaflet-container"))
+            || document.getElementById("main-content");
+          if (target) { e.preventDefault(); target.focus(); }
+        }}
+      >{activePage === "map" ? "Skip to map" : "Skip to content"}</a>
+
       {/* ── Header ── */}
       <AppShell.Header>
         <Group h="100%" px="md" justify="space-between">
@@ -2481,6 +2494,7 @@ useEffect(() => {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Select
                     size="xs"
+                    aria-label="Select geography"
                     placeholder="Enter place name, postal code, or geosid…"
                     searchable
                     clearable
@@ -2572,6 +2586,7 @@ useEffect(() => {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <Select
                     size="xs"
+                    aria-label="Second geography"
                     placeholder="Enter place name, postal code, or geosid…"
                     searchable
                     clearable
@@ -2717,7 +2732,7 @@ useEffect(() => {
       </AppShell.Navbar>
 
       {/* ── Main: map or static pages ── */}
-      <AppShell.Main style={{
+      <AppShell.Main id="main-content" tabIndex={-1} style={{
         paddingTop: "var(--app-shell-header-height)",
         paddingLeft: searchColOpen ? "var(--app-shell-navbar-width)" : 0,
       }}>

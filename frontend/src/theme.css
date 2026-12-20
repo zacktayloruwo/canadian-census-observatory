@@ -22,3 +22,34 @@
   border-radius: var(--mantine-radius-sm);
   cursor: not-allowed;
 }
+
+/* Skip link (App.jsx): off screen until it takes keyboard focus, then a
+   button-like chip over the header's top-left corner. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 8px 14px;
+  border-radius: 4px;
+  background: var(--mantine-color-blue-filled);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--mantine-color-blue-filled);
+  outline-offset: 2px;
+}
+/* The main region takes focus only from the skip link: no ring for that. */
+#main-content:focus { outline: none; }
+
+/* Text inputs and selects: the same blue ring buttons get, so keyboard
+   focus is visible before a dropdown opens. */
+.mantine-Input-input:focus {
+  border-color: var(--mantine-color-blue-filled);
+  box-shadow: 0 0 0 1px var(--mantine-color-blue-filled);
+}
