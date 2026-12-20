@@ -18,6 +18,8 @@ function preloadDuckdbWasm() {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
+        // Only the app page loads DuckDB; 404.html must not pull 36 MB.
+        if (!ctx.path.endsWith('/index.html')) return html
         const wasm = Object.keys(ctx.bundle ?? {}).find((f) => /duckdb-eh-[^/]*\.wasm$/.test(f))
         if (!wasm) {
           this.warn('DuckDB-WASM file not found in the bundle; no preload link added')
@@ -41,6 +43,8 @@ export default defineConfig({
   plugins: [react(), preloadDuckdbWasm()],
   build: {
     rollupOptions: {
+      // 404.html ("Page not found") is a page of its own, built with the same base.
+      input: { main: 'index.html', notfound: '404.html' },
       output: {
         // Split the heavyweight vendor libraries into their own long-lived
         // chunks so an app-code change doesn't invalidate the whole bundle.

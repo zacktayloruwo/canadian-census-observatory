@@ -9,7 +9,7 @@
 #
 # The server edition is the source: frontend changes are made there, committed,
 # then copied here. Shared = every tracked file under frontend/src and
-# frontend/public, plus frontend/index.html and frontend/eslint.config.js,
+# frontend/public, plus frontend/index.html, frontend/404.html and frontend/eslint.config.js,
 # EXCEPT frontend/src/data/ (each edition's own; edition.js is the seam) and
 # frontend/public/data/ (exported data). package.json and vite.config.js are
 # per-edition; the shared dependencies must carry the same versions, which
@@ -28,7 +28,7 @@ die() { echo "error: $*" >&2; exit 1; }
 [ -d "$UP/.git" ] || die "no unicen_js checkout at $UP (set UNICEN_JS)"
 
 shared() {  # tracked shared paths in a checkout ($1), relative to its root
-  git -C "$1" ls-files frontend/src frontend/public frontend/index.html frontend/eslint.config.js \
+  git -C "$1" ls-files frontend/src frontend/public frontend/index.html frontend/404.html frontend/eslint.config.js \
     | grep -vE '^frontend/(src|public)/data/' || true
 }
 mark_get() { [ -f "$MARK" ] && sed -n "s/^$1=\([0-9a-f]*\).*/\1/p" "$MARK" || true; }

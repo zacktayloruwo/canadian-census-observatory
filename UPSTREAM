@@ -1,5 +1,5 @@
 # Written by tools/sync-frontend.sh: the unicen_js commits this repo is in step with.
 # frontend = shared frontend files copied from that commit
 # server   = backend/server.js at that commit is what frontend/src/data/routes.js ports
-frontend=892bc468701730c1313c06c016a38366c6876338
+frontend=bdf83f291924ef92f547b3393064c21e52be3397
 server=91da2eab1c6420b3c5960747657c89dbdd6b4723

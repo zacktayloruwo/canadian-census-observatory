@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+  "Page not found" for the app. A Vite entry of its own (vite.config.js), so
+  %BASE_URL% becomes /unicen/ on the VM and /<repo>/ on GitHub Pages. No
+  script: backend/server.js sends it with status 404 for any path but the
+  app's own; GitHub Pages serves it for a missing path in the project site.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%maple-leaf.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@700&display=swap" rel="stylesheet" />
+    <title>Page not found · UNI·CEN Canadian Census Observatory</title>
+    <style>
+      :root { --bg: #ffffff; --text: #1f2328; --dim: #5c636a; --brand: #c8102e; --link: #1c64d8; color-scheme: light dark; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #1a1b1e; --text: #e8e8e8; --dim: #a3a9af; --brand: #e03a52; --link: #74a7ff; }
+      }
+      body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 36rem; margin: 18vh auto 0; padding: 0 1.5rem; text-align: center; }
+      .mark { margin: 0; font-family: "Lora", Georgia, serif; font-weight: 700; font-size: 2.25rem; letter-spacing: 0.02em; color: var(--brand); }
+      .name { margin: 2px 0 2.5rem; color: var(--dim); font-size: 1.125rem; }
+      h1 { margin: 0 0 0.75rem; font-size: 1.5rem; }
+      p { line-height: 1.5; color: var(--dim); }
+      a.back { display: inline-block; margin-top: 1.25rem; padding: 0.6rem 1.1rem; border-radius: 4px; background: var(--link); color: #fff; font-weight: 600; text-decoration: none; }
+      a.back:hover { filter: brightness(1.1); }
+      a.back:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="mark">UNI·CEN</p>
+      <p class="name">Canadian Census Observatory</p>
+      <h1>Page not found</h1>
+      <p>There is no page at this address. The Observatory is a single map page; the address may have been mistyped or come from an old link.</p>
+      <a class="back" href="%BASE_URL%">Back to the map</a>
+    </main>
+  </body>
+</html>
