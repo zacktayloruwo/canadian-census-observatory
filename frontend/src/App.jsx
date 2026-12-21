@@ -35,6 +35,7 @@ import CatPlot from "./CatPlot.jsx";
 import OrdPlot from "./OrdPlot.jsx";
 import NCPlot from "./NCPlot.jsx";
 import LongitudinalPlot from "./LongitudinalPlot";
+import VariableTree from "./VariableTree";
 import PlotsTray, { RAIL_DEFAULT_WIDTH, RAIL_MIN_WIDTH, RAIL_MAX_WIDTH } from "./PlotsTray";
 import BivariatePlot from "./BivariatePlot";
 import { buildBivariate } from "./bivariate";
@@ -1033,7 +1034,8 @@ useEffect(() => {
   url.searchParams.set("t_code", state.t_code);
   apiFetch(url, { signal: controller.signal })
     .then(r => r.ok ? r.json() : { census: [], available: [] })
-    .then(d => setCodeYears({ census: d.census ?? [], available: d.available ?? [] }))
+    .then(d => setCodeYears({ census: d.census ?? [], available: d.available ?? [],
+                              derived: d.derived ?? [], parentOnly: d.parentOnly ?? [], forCode: state.t_code }))
     .catch(err => { if (err.name !== "AbortError") console.error("[code-years]", err); });
   return () => controller.abort();
 }, [state.level, state.t_code]);
@@ -1212,6 +1214,27 @@ const coverageSummary = useMemo(() => {
     : `${availableYears[0]}\u2013${availableYears[availableYears.length - 1]}`;
   return `${availableYears.length} of ${census.length} census years carry ${secondCode ? "both variables" : "this variable"} (${span}).`;
 }, [codeYears, availableYears, secondCode]);
+
+// The chosen variable's value this year is a derived subtotal: say what it sums.
+const derivedNote = useMemo(() => {
+  if (codeYears.forCode !== state.t_code) return null;
+  const d = (codeYears.derived ?? []).find((x) => Number(x.time) === Number(state.year));
+  if (!d) return null;
+  const parts = d.parts.map((p) => p.t_name).join(" + ");
+  return `${state.codeLabel} is not published in ${state.year}; shown as the sum of ${parts}.`;
+}, [codeYears, state.t_code, state.year, state.codeLabel]);
+
+// Census years without the variable where only a broader group containing it
+// is published, grouped by that group: "1961, 1971: only Chinese languages".
+const parentOnlyGroups = useMemo(() => {
+  if (codeYears.forCode !== state.t_code) return [];
+  const groups = new Map();
+  for (const p of codeYears.parentOnly ?? []) {
+    if (!groups.has(p.t_code)) groups.set(p.t_code, { t_code: p.t_code, t_name: p.t_name, years: [] });
+    groups.get(p.t_code).years.push(Number(p.time));
+  }
+  return [...groups.values()];
+}, [codeYears, state.t_code]);
 
 const [codeOptions, setCodeOptions] = useState([]);
 // True from the moment a codes fetch starts until it settles. While it is
@@ -2301,33 +2324,24 @@ useEffect(() => {
                 nothingFoundMessage="No themes found"
               />
 
-              <Select
-                label="Variable"
-                size="xs"
-                mt={4}
-                searchable
-                allowDeselect={false}
+              <VariableTree
+                options={codeOptions}
                 value={state.t_code || null}
-                // onOptionSubmit, not onChange: Mantine skips onChange when the
-                // picked value equals the current one, and re-picking the shown
-                // fallback is how the user adopts it as the intended variable.
-                onOptionSubmit={(value) => {
+                // Every pick is intended, the re-pick of a shown fallback
+                // included: that is how the user adopts it.
+                onSelect={(value) => {
                   if (!value) return;
                   const selected = codeOptions.find((c) => c.t_code === value);
                   dispatch({ type: "setCode", t_code: value, codeLabel: selected?.t_name ?? value, codeLevel: selected?.t_level ?? null, intended: true });
                 }}
-                onChange={() => {}}
-                data={[...codeOptions]
-                  .sort((a, b) =>
-                    (a.t_name ?? a.t_code).localeCompare(b.t_name ?? b.t_code, "en", { sensitivity: "base" })
-                  )
-                  .map((c) => ({ value: c.t_code, label: c.t_name ?? c.t_code }))}
                 placeholder={codeOptions.length === 0
                   ? (state.level && state.theme && state.year ? "Loading…" : "Select theme and year first")
                   : "Select variable…"}
                 disabled={codeOptions.length === 0}
-                nothingFoundMessage="No variables found"
               />
+              {derivedNote && (
+                <Text size="xs" c="dimmed" mt={4}>{derivedNote}</Text>
+              )}
               {codeFallback && (
                 <Text size="xs" c="dimmed" mt={4}>
                   {state.intendedLabel} is not tabulated for {LEVEL_NAME[state.level]} in {state.year}.
@@ -2477,6 +2491,17 @@ useEffect(() => {
               {coverageSummary && (
                 <Text size="xs" c="dimmed" mt={5}>{coverageSummary}</Text>
               )}
+              {!secondCode && parentOnlyGroups.map((g) => (
+                <Text size="xs" c="dimmed" mt={3} key={g.t_code}>
+                  {`${g.years.join(", ")}: only `}
+                  <UnstyledButton
+                    onClick={() => dispatch({ type: "setCode", t_code: g.t_code, codeLabel: g.t_name, codeLevel: null, intended: true })}
+                    title={`Show ${g.t_name}`}
+                    style={{ fontSize: "inherit", color: "var(--mantine-color-anchor)", textDecoration: "underline", textUnderlineOffset: 2 }}
+                  >{g.t_name}</UnstyledButton>
+                  {" is published."}
+                </Text>
+              ))}
               {yearNotice && (
                 <Text size="xs" c="orange" mt={5} role="status">{yearNotice}</Text>
               )}

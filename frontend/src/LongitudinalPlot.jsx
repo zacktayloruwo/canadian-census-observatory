@@ -108,7 +108,17 @@ function LongitudinalPlot({ seriesPayload, valueMode, useLogScale, censusYears =
   // The chart is rebuilt only when what it draws changes; the plotted arrays
   // are rebuilt every render, so depending on them re-created the chart (and
   // replayed its animation) on every App render: each keystroke and pan.
-  const signature = JSON.stringify([focalPlotData, refPlotData, allYears, focal.label, ref?.label, valueMode, useLogScale]);
+  // Years whose value data prep derived as the sum of published parts: drawn
+  // as hollow markers and named in the tooltip.
+  const derivedFocal = new Set(focalSeries.filter((p) => p.derived).map((p) => Number(p.time)));
+  const derivedRef = new Set(refSeries.filter((p) => p.derived).map((p) => Number(p.time)));
+  const markDerived = (data, set) =>
+    data.map(([y, v]) => (set.has(y) && v != null
+      ? { value: [y, v], symbol: "emptyCircle", symbolSize: 9, derived: true }
+      : [y, v]));
+
+  const signature = JSON.stringify([focalPlotData, refPlotData, allYears, focal.label, ref?.label, valueMode, useLogScale,
+    [...derivedFocal], [...derivedRef]]);
 
   useEffect(() => {
   const dom = chartRef.current;
@@ -123,7 +133,7 @@ function LongitudinalPlot({ seriesPayload, valueMode, useLogScale, censusYears =
     {
       name: focal.label || "Focal",
       type: "line",
-      data: focalPlotData,
+      data: markDerived(focalPlotData, derivedFocal),
       connectNulls: false,
       itemStyle: { color: seriesColors(colorScheme).focal },
       lineStyle: { width: 3, color: seriesColors(colorScheme).focal },
@@ -136,7 +146,7 @@ function LongitudinalPlot({ seriesPayload, valueMode, useLogScale, censusYears =
     series.push({
       name: ref.label || "Reference",
       type: "line",
-      data: refPlotData,
+      data: markDerived(refPlotData, derivedRef),
       connectNulls: false,
       itemStyle: { color: seriesColors(colorScheme).ref },
       lineStyle: { width: 3, color: seriesColors(colorScheme).ref, type: "dashed" },
@@ -160,8 +170,9 @@ function LongitudinalPlot({ seriesPayload, valueMode, useLogScale, censusYears =
         const lines = [`Year: ${Math.round(year)}`];
         params.forEach((p) => {
           // data is [year, value] for value-axis series
-          const v = Array.isArray(p.data) ? p.data[1] : p.data;
-          lines.push(`${p.marker} ${p.seriesName}: ${formatVal(v)}`);
+          const v = Array.isArray(p.data) ? p.data[1] : Array.isArray(p.data?.value) ? p.data.value[1] : p.data;
+          const note = p.data?.derived ? " (sum of published parts)" : "";
+          lines.push(`${p.marker} ${p.seriesName}: ${formatVal(v)}${note}`);
         });
         return lines.join("<br/>");
       },
