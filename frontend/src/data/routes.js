@@ -39,6 +39,79 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
     res.status(500).json({ error: "Internal server error" });
   }
 
+  // Does all_descr carry the variable tree (t_parent) and the derived-subtotal
+  // flags (data prep 2026-12-20)? Checked once; an export built before then
+  // still works, with level-1 variables only and no derived marks.
+  let hasTreePromise = null;
+  function hasTree() {
+    hasTreePromise ??= duckAll(
+      "SELECT count(*) AS n FROM information_schema.columns WHERE table_name = 'all_descr' AND column_name IN ('t_parent', 'derived')"
+    ).then((r) => Number(r[0]?.n) === 2).catch(() => false);
+    return hasTreePromise;
+  }
+
+  // For the year pulldown and the time chart, two notes on a variable's years:
+  //   derived     years whose value data prep built as the sum of published
+  //               parts: [{ time, status, parts: [{ t_code, t_name }] }]
+  //   parentOnly  census years without the variable where a group containing
+  //               it is published: [{ time, t_code, t_name }] (the nearest such
+  //               group; e.g. Mandarin -> Chinese languages in 1961)
+  async function codeYearNotes(levelStr, t_code, census, available) {
+    const derivedRows = await duckAll(
+      `SELECT time, derived_status, derived_parts FROM all_descr
+        WHERE level = ? AND t_code = ? AND derived ORDER BY time`, [levelStr, t_code]);
+    const derived = [];
+    for (const r of derivedRows) {
+      const codes = String(r.derived_parts ?? "").split(" ").filter(Boolean);
+      const names = codes.length
+        ? await duckAll(
+            `SELECT t_code, any_value(t_name) AS t_name FROM all_descr
+              WHERE level = ? AND time = ? AND t_code IN (${codes.map(() => "?").join(",")})
+              GROUP BY t_code ORDER BY min(rowid)`,
+            [levelStr, r.time, ...codes])
+        : [];
+      const byCode = new Map(names.map((n) => [n.t_code, n.t_name]));
+      derived.push({ time: Number(r.time), status: r.derived_status,
+                     // In the table's own order (75 to 79, 80 to 84, ...), not the code's.
+                     parts: [...byCode.keys(), ...codes.filter((c) => !byCode.has(c))]
+                       .map((c) => ({ t_code: c, t_name: byCode.get(c) ?? c })) });
+    }
+
+    // Groups containing the variable, nearest first: climb t_parent (any year)
+    // to the theme total, which is not a group the variable could be shown as.
+    const depth = new Map();
+    let frontier = [t_code];
+    for (let d = 1; d <= 6 && frontier.length; d++) {
+      const rows = await duckAll(
+        `SELECT DISTINCT a.t_parent AS p FROM all_descr a
+          JOIN all_descr b ON b.level = a.level AND b.t_code = a.t_parent AND b.time = a.time AND b.t_level >= 1
+          WHERE a.level = ? AND a.t_code IN (${frontier.map(() => "?").join(",")})
+            AND a.t_parent IS NOT NULL AND a.t_parent <> 'noncount'`,
+        [levelStr, ...frontier]);
+      frontier = rows.map((r) => r.p).filter((p) => p && !depth.has(p) && p !== t_code);
+      for (const p of frontier) depth.set(p, d);
+    }
+    const have = new Set(available);
+    const missing = census.filter((y) => !have.has(y));
+    const parentOnly = [];
+    if (depth.size && missing.length) {
+      const rows = await duckAll(
+        `SELECT time, t_code, any_value(t_name) AS t_name FROM all_descr
+          WHERE level = ? AND t_level >= 1
+            AND t_code IN (${[...depth.keys()].map(() => "?").join(",")})
+            AND time IN (${missing.map(() => "?").join(",")})
+          GROUP BY time, t_code`,
+        [levelStr, ...depth.keys(), ...missing]);
+      const best = new Map();
+      for (const r of rows) {
+        const t = Number(r.time), cur = best.get(t);
+        if (!cur || depth.get(r.t_code) < depth.get(cur.t_code)) best.set(t, { time: t, t_code: r.t_code, t_name: r.t_name });
+      }
+      parentOnly.push(...[...best.values()].sort((a, b) => a.time - b.time));
+    }
+    return { derived, parentOnly };
+  }
+
   // ── Start-up data (server.js loaded these from disk / DuckDB) ─────────────
   // hlook and the lineage concordance arrive pre-extracted as column-wise
   // JSON ({ column: [values] }, tools/export-data.mjs); expanded here into the
@@ -137,7 +210,7 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
     console.log(`Loaded ${rows.length} lineage rows (${LINEAGE_MEMBERS.size} geouids)`);
   }
   // The lineage a (geosid, year) belongs to, or null. Level comes from hlook
-  // when not given (concordance covers csd = 2 and cd = 3 only).
+  // when not given (concordance covers csd = 2, cd = 3 and pr = 5).
   function lineageFor(geosid, year, level = null) {
     const gStr = String(geosid).trim();
     const y = Number(year);
@@ -702,8 +775,9 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
       const available = toYears(availableRows);
 
       log("[code-years]", available.length, "of", census.length, "years carry", t_code);
+      const notes = (await hasTree()) ? await codeYearNotes(levelStr, t_code, census, available) : {};
       res.set("Cache-Control", "no-cache");
-      res.json({ census, available });
+      res.json({ census, available, ...notes });
     } catch (err) {
       handleError(res, err);
     }
@@ -737,21 +811,26 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
       });
     }
 
+    // Every category at every depth (t_level >= 1), standalone counts (-1),
+    // and a theme's total when it is the theme's only row. With the tree
+    // columns the frontend nests categories under t_parent; derived marks a
+    // subtotal data prep added as the sum of its published parts.
+    const tree = await hasTree();
     const sql = `
       SELECT
         t_code,
         t_name,
-        t_level
+        t_level${tree ? ",\n        t_parent,\n        derived,\n        derived_status,\n        derived_parts" : ""}
       FROM all_descr
       WHERE level   = ?
         AND t_theme = ?
         AND time    = ?
         AND t_code IS NOT NULL
-        AND (t_level IN (1, -1)
+        AND (${tree ? "t_level >= 1 OR t_level = -1" : "t_level IN (1, -1)"}
              OR (t_level = 0 AND NOT EXISTS (
                    SELECT 1 FROM all_descr c
                    WHERE c.level = all_descr.level AND c.t_theme = all_descr.t_theme
-                     AND c.time = all_descr.time AND c.t_level IN (1, -1))))
+                     AND c.time = all_descr.time AND (c.t_level >= 1 OR c.t_level = -1))))
       ORDER BY rowid
     `;
 
@@ -1054,7 +1133,7 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
       AND f.level  = ?
       AND f.geosid = ?
       AND f.loc    = 't'
-      AND f.t_level IN (0, 1)
+      AND f.t_level IN (0, 1)${await hasTree() ? "\n      AND NOT d.derived" : ""}
     GROUP BY
       f.geosid, f.t_code, f.t_level, d.t_name, d.rowid
     ORDER BY
@@ -1342,6 +1421,9 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
         .sort((a, b) => a.rowid - b.rowid);
     }
 
+    // Derived subtotals (data prep) are sums of categories already listed: skip them.
+    const tree = await hasTree();
+
     // SQL for one geosid; factTable is interpolated from the hardcoded DATA_TABLE enum (safe)
     function buildSql(factTable) {
       return `
@@ -1349,7 +1431,7 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
         FROM ${factTable} AS f
         JOIN all_descr AS d
           ON f.t_code = d.t_code AND d.level = ? AND d.time = ? AND d.t_theme = ?
-        WHERE f.time = ? AND f.level = ? AND f.geosid = ? AND f.loc = 't' AND f.t_level IN (0, 1)
+        WHERE f.time = ? AND f.level = ? AND f.geosid = ? AND f.loc = 't' AND f.t_level IN (0, 1)${tree ? " AND NOT d.derived" : ""}
         GROUP BY f.geosid, f.t_code, f.t_level, d.t_name, d.rowid
         ORDER BY d.rowid;
       `;
@@ -1662,6 +1744,15 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
       }
       log("[series] for", geosid, { value_mode, wantPercent, rows: rows.length });
 
+      // Years whose value is a derived subtotal (sum of published parts).
+      const derivedYears = new Set();
+      if (await hasTree()) {
+        const dr = await duckAll(
+          "SELECT DISTINCT time FROM all_descr WHERE level = ? AND t_code = ? AND derived",
+          [LEVEL_CODE[levelNum], t_code]);
+        for (const r of dr) derivedYears.add(Number(r.time));
+      }
+
       // Filter to finite points and dedupe by time (the source tables can carry
       // more than one row per (geosid, time, t_code); duplicates previously
       // leaked into the chart as repeated points).
@@ -1678,7 +1769,7 @@ export async function createApi({ duckAll, readJson, readTopology, topologyParts
         if (!Number.isFinite(time) || value == null || !Number.isFinite(value)) continue;
         if (seen.has(time)) continue;
         seen.add(time);
-        series.push({ time, value });
+        series.push(derivedYears.has(time) ? { time, value, derived: true } : { time, value });
       }
       return series;
     }
